@@ -1,0 +1,620 @@
+/* ================================================================
+   WEATHER APP — style.css
+   
+   CSS is read top to bottom. Styles defined later override earlier
+   ones (this is called the "cascade" in Cascading Style Sheets).
+   
+   We use a technique called CSS Custom Properties (CSS Variables)
+   to define our colors once and reuse them everywhere.
+   If you want to change the theme, you only change it in one place!
+   ================================================================ */
+
+
+/* ================================================================
+   1. CSS VARIABLES (Custom Properties)
+   Defined on :root — meaning they're available on the ENTIRE page.
+   Access them with: var(--variable-name)
+   ================================================================ */
+
+:root {
+  /* --- Color Palette --- */
+  --color-sky-start: #1a1a2e;    /* Deep dark blue — top of gradient background */
+  --color-sky-mid: #16213e;      /* Midnight navy — middle of gradient */
+  --color-sky-end: #0f3460;      /* Ocean blue — bottom of gradient */
+  --color-accent: #e94560;       /* Vivid coral-red — for buttons and accents */
+  --color-accent-hover: #c73652; /* Darker red — for button hover state */
+  --color-card-bg: rgba(255, 255, 255, 0.07);   /* Semi-transparent white card */
+  --color-card-border: rgba(255, 255, 255, 0.15); /* Soft white border */
+  --color-text-primary: #ffffff;   /* Pure white — main text */
+  --color-text-secondary: rgba(255, 255, 255, 0.65); /* Muted white — secondary text */
+  --color-text-muted: rgba(255, 255, 255, 0.40);    /* Very muted — labels */
+  --color-stat-bg: rgba(255, 255, 255, 0.06); /* Background for stat items */
+  --color-error-bg: rgba(233, 69, 96, 0.15);  /* Semi-transparent error background */
+  --color-error-border: rgba(233, 69, 96, 0.5); /* Error border */
+
+  /* --- Typography --- */
+  --font-body: 'Nunito', sans-serif;
+  --font-display: 'Space Grotesk', sans-serif;
+
+  /* --- Layout --- */
+  --card-radius: 24px;   /* How rounded the card corners are */
+  --gap-sm: 8px;
+  --gap-md: 16px;
+  --gap-lg: 24px;
+}
+
+
+/* ================================================================
+   2. RESET & BASE STYLES
+   Browsers have their own default styles that differ between them.
+   We reset them so our app looks the same everywhere.
+   ================================================================ */
+
+/* The * selector targets EVERY element on the page */
+*, *::before, *::after {
+  /* box-sizing: border-box means padding and border are INCLUDED
+     in the element's width/height, not added on top of it.
+     This makes layout math much more predictable. */
+  box-sizing: border-box;
+  /* Remove all default margins and paddings */
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  /* font-size: 16px is the standard base size.
+     We can then use "rem" units elsewhere — 1rem = 16px */
+  font-size: 16px;
+}
+
+body {
+  /* Apply our font and colors to the entire page */
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  
+  /* min-height: 100vh means the body is AT LEAST the full viewport height */
+  min-height: 100vh;
+  
+  /* Gradient background — from dark navy to ocean blue */
+  background: linear-gradient(
+    160deg,
+    var(--color-sky-start) 0%,
+    var(--color-sky-mid) 50%,
+    var(--color-sky-end) 100%
+  );
+  
+  /* Background is fixed so it doesn't scroll with the content */
+  background-attachment: fixed;
+  
+  /* Center everything on the page using Flexbox */
+  display: flex;
+  justify-content: center; /* Horizontal centering */
+  align-items: flex-start; /* Align to top, not vertically centered */
+  
+  /* Add some padding so content doesn't touch the very edges */
+  padding: var(--gap-lg) var(--gap-md);
+}
+
+
+/* ================================================================
+   3. APP WRAPPER
+   This is the main container that limits the page width.
+   It keeps content from stretching too wide on big monitors.
+   ================================================================ */
+
+.app-wrapper {
+  width: 100%;
+  max-width: 480px; /* Never wider than 480px — great for weather apps */
+  
+  /* Stack children vertically with space between them */
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-lg);
+}
+
+
+/* ================================================================
+   4. HEADER SECTION
+   The title area at the top with the app name
+   ================================================================ */
+
+.app-header {
+  text-align: center;
+  padding: 8px 0 0;
+}
+
+.header-icon {
+  font-size: 3rem; /* 48px */
+  line-height: 1;
+  margin-bottom: 8px;
+  
+  /* Gentle floating animation — makes it feel alive */
+  animation: float 3s ease-in-out infinite;
+}
+
+/* @keyframes defines an animation by describing what CSS properties
+   look like at different points (0% = start, 100% = end) */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }  /* Start and end: normal position */
+  50% { transform: translateY(-8px); }      /* Midpoint: move up 8px */
+}
+
+.app-title {
+  font-family: var(--font-display);
+  font-size: 2rem; /* 32px */
+  font-weight: 700;
+  letter-spacing: -0.5px; /* Tighten the letter spacing slightly — looks more polished */
+}
+
+.app-subtitle {
+  font-size: 0.875rem; /* 14px */
+  color: var(--color-text-secondary);
+  margin-top: 4px;
+}
+
+
+/* ================================================================
+   5. SEARCH SECTION
+   The input box and search button
+   ================================================================ */
+
+.search-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-sm);
+}
+
+.search-container {
+  /* Flexbox row: input and button sit side by side */
+  display: flex;
+  gap: 10px;
+  align-items: stretch; /* Make button same height as input */
+}
+
+.search-input {
+  /* flex: 1 means the input takes up all available space */
+  flex: 1;
+  
+  padding: 14px 18px;
+  border-radius: 50px; /* Pill shape — very rounded */
+  border: 1.5px solid var(--color-card-border);
+  background: var(--color-card-bg);
+  
+  /* Inherit the font from parent (without this, inputs use browser default) */
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--color-text-primary);
+  
+  /* Remove default browser outline on focus */
+  outline: none;
+  
+  /* Smooth transition for the border color when focused */
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+/* ::placeholder targets the placeholder text inside the input */
+.search-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+/* :focus is a "pseudo-class" — it applies when the element is active/clicked */
+.search-input:focus {
+  border-color: var(--color-accent);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.search-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  
+  padding: 14px 22px;
+  border-radius: 50px;
+  border: none; /* Remove default button border */
+  background: var(--color-accent);
+  
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: white;
+  
+  cursor: pointer; /* Shows a hand cursor on hover */
+  white-space: nowrap; /* Prevent "Search" from wrapping to two lines */
+  
+  /* transition: smooth animation for hover effect
+     "all" = animate all changing properties
+     "0.2s" = takes 0.2 seconds
+     "ease" = starts fast, slows down at the end */
+  transition: background 0.2s ease, transform 0.1s ease;
+}
+
+/* :hover applies when the mouse is over the element */
+.search-btn:hover {
+  background: var(--color-accent-hover);
+  /* transform: scale(1.02) makes it 2% bigger — a subtle "press" effect */
+  transform: scale(1.02);
+}
+
+/* :active applies when the button is being clicked */
+.search-btn:active {
+  transform: scale(0.97); /* Shrinks slightly, feels like a real button press */
+}
+
+/* When the button is disabled (during loading), make it look inactive */
+.search-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.location-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  
+  width: 100%; /* Full width */
+  padding: 10px;
+  border-radius: 50px;
+  
+  /* Semi-transparent background */
+  background: transparent;
+  border: 1.5px solid var(--color-card-border);
+  
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.location-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text-primary);
+  border-color: var(--color-text-secondary);
+}
+
+.location-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+
+/* ================================================================
+   6. ERROR MESSAGE
+   Hidden by default. JavaScript adds the class "visible" to show it.
+   ================================================================ */
+
+.error-message {
+  display: none; /* Hidden by default */
+  
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  
+  font-size: 0.9rem;
+  color: #ff7a8a; /* Soft red text */
+  text-align: center;
+  
+  /* Slide-in animation */
+  animation: slideIn 0.3s ease;
+}
+
+/* When JavaScript adds class "visible", show the message */
+.error-message.visible {
+  display: block;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px); /* Starts 10px above */
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+/* ================================================================
+   7. LOADING SPINNER
+   Shown while API data is being fetched.
+   Hidden by default, shown via "visible" class from JavaScript.
+   ================================================================ */
+
+.loading {
+  display: none; /* Hidden by default */
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px;
+  
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.loading.visible {
+  display: flex; /* Show as flexbox column when visible */
+}
+
+/* The spinner is a circle with a partially colored border that rotates */
+.spinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%; /* Makes it a circle */
+  
+  /* border creates 4 sides of the circle border.
+     3 sides are transparent, 1 side is colored → creates the "gap" effect */
+  border: 3px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--color-accent); /* Only the top is colored */
+  
+  /* Rotation animation — the "spin" keyframe rotates it 360 degrees forever */
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); } /* Rotate to 360 degrees = full circle */
+}
+
+
+/* ================================================================
+   8. WEATHER CARD
+   The main card that displays all the weather information.
+   Hidden by default, shown by JavaScript after a successful search.
+   ================================================================ */
+
+.weather-card {
+  /* 
+    We use opacity + transform to hide/show the card with animation.
+    Hidden state: opacity 0 (invisible) and moved down slightly.
+    Visible state: opacity 1 and in normal position.
+  */
+  opacity: 0;
+  transform: translateY(20px);
+  
+  /* pointer-events: none means clicks pass through the invisible element */
+  pointer-events: none;
+  
+  /* Smooth animation for the show/hide */
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  
+  /* Card visual styling */
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--card-radius);
+  padding: var(--gap-lg);
+  
+  /* "backdrop-filter: blur" creates a frosted glass effect!
+     It blurs whatever is BEHIND the card. Very modern look. */
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px); /* Safari requires the -webkit- prefix */
+}
+
+/* When JavaScript adds class "visible", reveal the card */
+.weather-card.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto; /* Re-enable clicks */
+}
+
+
+/* ================================================================
+   9. CARD TOP (City name + Weather icon row)
+   ================================================================ */
+
+.card-top {
+  display: flex;
+  justify-content: space-between; /* Push city info left, icon right */
+  align-items: flex-start;
+  margin-bottom: var(--gap-lg);
+}
+
+.city-name {
+  font-family: var(--font-display);
+  font-size: 1.75rem; /* 28px */
+  font-weight: 700;
+  line-height: 1.2;
+  
+  /* clamp() limits how much the text can shrink on small screens:
+     minimum 1.25rem, preferred 5vw, maximum 1.75rem */
+  font-size: clamp(1.25rem, 5vw, 1.75rem);
+}
+
+.country {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  letter-spacing: 1px; /* Space out the letters — looks like a country code tag */
+  margin-top: 2px;
+}
+
+.current-date {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.weather-icon-container {
+  flex-shrink: 0; /* Prevent the icon from shrinking if space is tight */
+}
+
+.weather-icon {
+  width: 80px;
+  height: 80px;
+  
+  /* filter: drop-shadow adds a glow effect around the icon */
+  filter: drop-shadow(0 4px 16px rgba(255, 255, 255, 0.2));
+  
+  /* Gentle bounce animation on the icon */
+  animation: iconBounce 2s ease-in-out infinite;
+}
+
+@keyframes iconBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.05); }
+}
+
+
+/* ================================================================
+   10. CARD MIDDLE (Temperature + Description)
+   ================================================================ */
+
+.card-middle {
+  margin-bottom: var(--gap-lg);
+}
+
+.temperature-section {
+  display: flex;
+  align-items: flex-start; /* Align the °C symbol to the top of the number */
+  gap: 4px;
+  line-height: 1;
+}
+
+.temperature {
+  font-family: var(--font-display);
+  font-size: 5rem; /* 80px — big and bold */
+  font-weight: 700;
+  
+  /* clamp keeps it readable on small phones */
+  font-size: clamp(3.5rem, 12vw, 5rem);
+  
+  /* text-shadow creates a very subtle glow */
+  text-shadow: 0 0 40px rgba(255, 255, 255, 0.2);
+}
+
+.temp-unit {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  color: var(--color-text-secondary);
+  margin-top: 14px; /* Align with top of temperature number */
+}
+
+.feels-like {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  margin-top: 6px;
+}
+
+.description {
+  /* capitalize: makes first letter of each word uppercase */
+  text-transform: capitalize;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin-top: 4px;
+  letter-spacing: 0.3px;
+}
+
+
+/* ================================================================
+   11. DIVIDER
+   A horizontal line between the temperature and the stats
+   ================================================================ */
+
+.card-divider {
+  border: none; /* Remove default border */
+  border-top: 1px solid rgba(255, 255, 255, 0.1); /* Our custom thin line */
+  margin-bottom: var(--gap-lg);
+}
+
+
+/* ================================================================
+   12. STATS GRID (Humidity, Wind, Visibility, Pressure)
+   ================================================================ */
+
+.card-stats {
+  /* CSS Grid: 4 equal columns, each taking 1 fraction of available space */
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;  /* Stack icon, value, label vertically */
+  align-items: center;
+  text-align: center;
+  
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: var(--color-stat-bg);
+  
+  gap: 4px;
+  
+  transition: background 0.2s ease;
+}
+
+.stat-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.stat-icon {
+  /* Accent-colored icon */
+  color: var(--color-accent);
+  margin-bottom: 2px;
+  
+  /* Smooth entrance for icons */
+  animation: fadeIn 0.5s ease;
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.stat-label {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px; /* Spread out the letters — looks like a label */
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+
+/* ================================================================
+   13. RESPONSIVE DESIGN — Mobile First
+   
+   @media queries apply CSS rules ONLY under certain conditions.
+   Here we adjust the layout for small screens (phones).
+   
+   "max-width: 400px" means: apply this ONLY when screen is <= 400px wide
+   ================================================================ */
+
+@media (max-width: 400px) {
+  
+  /* On very small screens, reduce font size */
+  .app-title {
+    font-size: 1.6rem;
+  }
+  
+  /* Stack the 4 stat items into 2 columns on tiny screens */
+  .card-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  /* Reduce card padding on tiny screens */
+  .weather-card {
+    padding: var(--gap-md);
+  }
+  
+  /* Make the search button text shorter by hiding it, showing only icon */
+  .search-btn {
+    padding: 14px 18px;
+  }
+}
+
+/* Slightly wider small screens: stack stats to 2 columns too */
+@media (max-width: 480px) {
+  body {
+    padding: 16px 12px;
+  }
+}

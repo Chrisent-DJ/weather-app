@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<!--
+  DOCTYPE: Tells the browser to use modern HTML5 rules.
+  Without this, old browsers may render the page incorrectly.
+-->
+
+<html lang="en">
+<!--
+  lang="en": Tells search engines and screen readers this page is in English.
+  Always include this for accessibility.
+-->
+
+<head>
+  <!-- The <head> holds information ABOUT the page, not visible content -->
+
+  <meta charset="UTF-8">
+  <!--
+    UTF-8 supports all characters: English letters, Filipino characters (ñ),
+    Japanese, Arabic, emojis — everything.
+    Always include this or special characters may look like garbage text.
+  -->
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!--
+    CRITICAL for mobile phones!
+    "width=device-width" → use the phone's actual screen width
+    "initial-scale=1.0" → don't zoom in or out by default
+    Without this, your app would appear tiny and zoomed-out on mobile.
+  -->
+
+  <title>WeatherNow 🌤️</title>
+  <!-- This text appears in the browser tab -->
+
+  <!-- Google Fonts: We load two fonts from Google's servers -->
+  <!-- "Nunito" is used for the body text — it's clean and modern -->
+  <!-- "Space Grotesk" is used for large numbers and the title -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+  <!--
+    This connects your CSS file. "href" is the path.
+    Since style.css is in the same folder, we just write the filename.
+  -->
+</head>
+
+<body>
+  <!-- Everything VISIBLE on the page lives inside <body> -->
+
+  <!-- ============================================================
+       MAIN WRAPPER
+       This div centers and constrains the entire app on the page.
+       ============================================================ -->
+  <div class="app-wrapper">
+
+    <!-- ============================================================
+         HEADER SECTION
+         Contains the app title
+         ============================================================ -->
+    <header class="app-header">
+      <!-- The weather icon emoji for the title area -->
+      <div class="header-icon">🌍</div>
+      <h1 class="app-title">WeatherNow</h1>
+      <p class="app-subtitle">Real-time weather at your fingertips</p>
+    </header>
+
+    <!-- ============================================================
+         SEARCH SECTION
+         The input box and button that the user types into to search
+         ============================================================ -->
+    <section class="search-section" aria-label="Search for a city">
+      <!--
+        aria-label helps screen readers understand what this section does.
+        This is good practice for accessibility.
+      -->
+
+      <div class="search-container">
+        <input
+          type="text"
+          id="city-input"
+          class="search-input"
+          placeholder="Search city... (e.g. Manila, Tokyo)"
+          autocomplete="off"
+          aria-label="Enter city name"
+        >
+        <!--
+          type="text" → standard text input
+          id="city-input" → JavaScript will find this element using this ID
+          autocomplete="off" → prevents the browser from showing previous searches
+          aria-label → for screen readers
+        -->
+
+        <button
+          id="search-btn"
+          class="search-btn"
+          aria-label="Search weather"
+        >
+          <!-- SVG search icon — no need for an image file! -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          Search
+        </button>
+      </div>
+
+      <!-- 
+        Geolocation button — triggers location detection from the browser.
+        JavaScript will attach a click event to this button.
+      -->
+      <button id="location-btn" class="location-btn" aria-label="Use my current location">
+        <!-- Location pin SVG icon -->
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        Use my location
+      </button>
+    </section>
+
+    <!-- ============================================================
+         ERROR MESSAGE AREA
+         This is hidden by default (CSS: display: none)
+         JavaScript shows it when something goes wrong.
+         ============================================================ -->
+    <div id="error-message" class="error-message" role="alert" aria-live="polite">
+      <!--
+        role="alert" → screen readers immediately announce this when it appears
+        aria-live="polite" → it reads the content when it changes
+      -->
+      <span id="error-text"></span>
+      <!-- JavaScript will insert the error message text here -->
+    </div>
+
+    <!-- ============================================================
+         LOADING INDICATOR
+         A spinner shown while we wait for the API to respond.
+         Hidden by default, shown by JavaScript during API call.
+         ============================================================ -->
+    <div id="loading" class="loading" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Fetching weather data...</p>
+    </div>
+
+    <!-- ============================================================
+         WEATHER CARD
+         This entire section is hidden until a search is performed.
+         JavaScript populates and reveals this card with real data.
+         ============================================================ -->
+    <main id="weather-card" class="weather-card" aria-live="polite" aria-label="Weather results">
+      <!--
+        aria-live="polite" → screen readers announce content when it's updated
+        The card is hidden by default (CSS controls this with a class)
+      -->
+
+      <!-- TOP ROW: City name, country, date, and weather icon -->
+      <div class="card-top">
+        <div class="city-info">
+          <!-- id="city-name" → JavaScript will put the city name here -->
+          <h2 id="city-name" class="city-name">City Name</h2>
+          <!-- The country code (e.g. "PH", "JP") goes here -->
+          <p id="country" class="country"></p>
+          <!-- Today's date will be set by JavaScript -->
+          <p id="current-date" class="current-date"></p>
+        </div>
+
+        <div class="weather-icon-container">
+          <!--
+            This is an actual image from OpenWeatherMap's server.
+            The "src" attribute will be set dynamically by JavaScript.
+            "alt" will also be set by JavaScript for accessibility.
+          -->
+          <img id="weather-icon" class="weather-icon" src="" alt="Weather icon">
+        </div>
+      </div>
+
+      <!-- MIDDLE ROW: Temperature and description -->
+      <div class="card-middle">
+        <div class="temperature-section">
+          <!-- The main temperature number — JavaScript inserts this -->
+          <span id="temperature" class="temperature">--</span>
+          <!-- The unit symbol °C -->
+          <span class="temp-unit">°C</span>
+        </div>
+
+        <!-- "feels like" temperature — also from the API -->
+        <p id="feels-like" class="feels-like"></p>
+
+        <!-- Text description like "scattered clouds" or "light rain" -->
+        <p id="description" class="description"></p>
+      </div>
+
+      <!-- DIVIDER LINE between main info and detail stats -->
+      <hr class="card-divider">
+
+      <!-- BOTTOM ROW: Detailed stats (humidity, wind, visibility, pressure) -->
+      <div class="card-stats">
+
+        <!-- Humidity stat card -->
+        <div class="stat-item">
+          <!-- SVG icon for humidity (water drop) -->
+          <div class="stat-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+            </svg>
+          </div>
+          <!-- JavaScript sets this number -->
+          <span id="humidity" class="stat-value">--</span>
+          <span class="stat-label">Humidity</span>
+        </div>
+
+        <!-- Wind speed stat card -->
+        <div class="stat-item">
+          <!-- SVG icon for wind -->
+          <div class="stat-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>
+            </svg>
+          </div>
+          <span id="wind-speed" class="stat-value">--</span>
+          <span class="stat-label">Wind</span>
+        </div>
+
+        <!-- Visibility stat card -->
+        <div class="stat-item">
+          <!-- SVG icon for visibility (eye) -->
+          <div class="stat-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </div>
+          <span id="visibility" class="stat-value">--</span>
+          <span class="stat-label">Visibility</span>
+        </div>
+
+        <!-- Atmospheric pressure stat card -->
+        <div class="stat-item">
+          <!-- SVG icon for pressure (gauge-like circles) -->
+          <div class="stat-icon" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <span id="pressure" class="stat-value">--</span>
+          <span class="stat-label">Pressure</span>
+        </div>
+
+      </div><!-- END .card-stats -->
+
+    </main><!-- END #weather-card -->
+
+  </div><!-- END .app-wrapper -->
+
+  <!-- ============================================================
+       SCRIPT TAG — always at the BOTTOM of <body>
+       
+       WHY at the bottom?
+       The browser reads HTML from top to bottom.
+       If we put this in <head>, JavaScript would run BEFORE the
+       HTML elements (like #city-input, #weather-card) exist.
+       JavaScript can't interact with elements that don't exist yet.
+       Bottom of body = all elements are created first, THEN JS runs.
+       ============================================================ -->
+  <script src="script.js"></script>
+
+</body>
+</html>
