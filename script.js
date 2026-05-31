@@ -20,7 +20,7 @@
 // "const" = constant (can't be reassigned)
 // ================================================================
 
-const API_KEY = "YOUR_API_KEY_HERE";
+const API_KEY = "b49f289fe947ec246550d5291df756d4";
 // ⚠️  Replace this with your actual OpenWeatherMap API key!
 // Your key looks like: "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6"
 
@@ -206,7 +206,7 @@ function displayWeather(data) {
   // data.weather[0].description → e.g. "scattered clouds"
   // data.weather[0].icon → icon code e.g. "02d"
   // etc.
-  
+  const weatherMain = data.weather[0].main; // e.g. "Clouds", "Clear", "Rain"
   const cityName = data.name;
   const country = data.sys.country;
   const temp = Math.round(data.main.temp);        // Round to whole number: 32.7 → 33
@@ -232,6 +232,9 @@ function displayWeather(data) {
   windSpeedEl.textContent = `${mpsToKmh(windSpeed)} km/h`;
   visibilityEl.textContent = `${metersToKm(visibility)} km`;
   pressureEl.textContent = `${pressure} hPa`;
+  document.body.className = weatherMain.toLowerCase(); // e.g. "clouds", "clear", "rain"
+  startWeatherEffect(weatherMain);   // 👈 visual effect
+  playWeatherSound(weatherMain);     // 👈 sound effect
   
   // For images, we set the "src" and "alt" attributes instead of textContent
   // src = the URL of the image to display
@@ -523,7 +526,524 @@ window.addEventListener("load", function() {
   getLocation();
 });
 
+// ============================================================
+// CINEMATIC WEATHER EFFECTS ENGINE
+// ============================================================
 
+const weatherCanvas = document.getElementById('weather-canvas');
+const wxCtx = weatherCanvas.getContext('2d');
+let wxRafId = null;
+let wxParticles = { drops: [], flakes: [], clouds: [], fog: [], sunRays: [] };
+let wxLightning = { active: false, alpha: 0, bolts: [] };
+let wxWind = 0;
+let wxFrame = 0;
+let wxCurrentFx = '';
+
+// Always fill the whole screen
+function resizeWeatherCanvas() {
+    weatherCanvas.width = window.innerWidth;
+    weatherCanvas.height = window.innerHeight;
+}
+resizeWeatherCanvas();
+window.addEventListener('resize', resizeWeatherCanvas);
+
+
+// ------------------------------------------------------------
+// PARTICLE FACTORIES — these create one particle object each
+// ------------------------------------------------------------
+
+function makeRaindrop() {
+    return {
+        x: Math.random() * weatherCanvas.width,
+        y: Math.random() * -weatherCanvas.height,
+        speed: 10 + Math.random() * 8,
+        len: 14 + Math.random() * 12,
+        thick: 0.8 + Math.random() * 0.7,
+        op: 0.35 + Math.random() * 0.45,
+        splash: null   // splash effect when it hits the bottom
+    };
+}
+
+function makeSnowflake() {
+    return {
+        x: Math.random() * weatherCanvas.width,
+        y: Math.random() * -weatherCanvas.height,
+        r: 1.5 + Math.random() * 2.5,
+        speed: 0.8 + Math.random() * 1.2,
+        wobble: Math.random() * Math.PI * 2,        // starting angle for sine drift
+        wobbleSpeed: 0.01 + Math.random() * 0.02,  // how fast it sways
+        op: 0.6 + Math.random() * 0.4
+    };
+}
+
+// Clouds come in 3 layers — far, mid, close — at different speeds
+function makeCloud(index) {
+    const layer = index % 3;
+    return {
+        x: -300 - Math.random() * 200,
+        y: 20 + layer * 55 + Math.random() * 30,
+        w: 150 + Math.random() * 180,
+        h: 45 + Math.random() * 35,
+        speed: layer === 0 ? 0.5 : layer === 1 ? 0.25 : 0.12,
+        op: layer === 0 ? 0.18 : layer === 1 ? 0.12 : 0.08
+    };
+}
+
+function makeFogLayer(index) {
+    return {
+        x: -weatherCanvas.width * 0.25,
+        y: 60 + index * 55,
+        w: weatherCanvas.width * 1.5,
+        h: 40 + index * 8,
+        speed: 0.15 + index * 0.05,
+        op: 0.06 + index * 0.012
+    };
+}
+
+
+// ------------------------------------------------------------
+// INIT — reset particles when weather changes
+// ------------------------------------------------------------
+
+function initWeatherParticles(fx) {
+    wxParticles = { drops: [], flakes: [], clouds: [], fog: [], sunRays: [] };
+    wxLightning = { active: false, alpha: 0, bolts: [] };
+    wxWind = fx === 'rain' ? 1.2 : fx === 'thunderstorm' ? 2.8 : 0;
+
+    if (fx === 'rain' || fx === 'thunderstorm') {
+        for (let i = 0; i < 180; i++) wxParticles.drops.push(makeRaindrop());
+    }
+    if (fx === 'snow') {
+        for (let i = 0; i < 130; i++) wxParticles.flakes.push(makeSnowflake());
+    }
+    if (fx === 'clouds' || fx === 'mist') {
+        for (let i = 0; i < 9; i++) wxParticles.clouds.push(makeCloud(i));
+    }
+    if (fx === 'mist') {
+        for (let i = 0; i < 5; i++) wxParticles.fog.push(makeFogLayer(i));
+    }
+    if (fx === 'clear') {
+        for (let i = 0; i < 16; i++) {
+            wxParticles.sunRays.push({
+                angle: i * (Math.PI * 2 / 16),
+                speed: 0.0015 + Math.random() * 0.001
+            });
+        }
+    }
+}
+
+
+// ------------------------------------------------------------
+// DRAW FUNCTIONS — one per effect
+// ------------------------------------------------------------
+
+function drawRainEffect() {
+    wxParticles.drops.forEach(d => {
+        // Wind angle tilts the rain slightly
+        wxCtx.save();
+        wxCtx.translate(d.x, d.y);
+        wxCtx.rotate(wxWind * 0.18);
+        wxCtx.beginPath();
+        wxCtx.moveTo(0, 0);
+        wxCtx.lineTo(0, d.len);
+        wxCtx.strokeStyle = `rgba(180, 210, 255, ${d.op})`;
+        wxCtx.lineWidth = d.thick;
+        wxCtx.stroke();
+        wxCtx.restore();
+
+        d.x += wxWind;
+        d.y += d.speed;
+
+        // When drop hits bottom, create a splash arc
+        if (d.y > weatherCanvas.height) {
+            if (Math.random() < 0.3) {
+                d.splash = {
+                    x: d.x,
+                    y: weatherCanvas.height,
+                    r: 0,
+                    maxR: 4 + Math.random() * 5,
+                    op: 0.6
+                };
+            }
+            d.y = -d.len;
+            d.x = Math.random() * weatherCanvas.width;
+        }
+
+        // Draw and fade the splash arc
+        if (d.splash) {
+            wxCtx.beginPath();
+            wxCtx.arc(d.splash.x, d.splash.y, d.splash.r, Math.PI, Math.PI * 2);
+            wxCtx.strokeStyle = `rgba(180, 210, 255, ${d.splash.op})`;
+            wxCtx.lineWidth = 0.8;
+            wxCtx.stroke();
+            d.splash.r += 0.6;
+            d.splash.op -= 0.07;
+            if (d.splash.op <= 0) d.splash = null;
+        }
+    });
+}
+
+function drawSnowEffect() {
+    wxParticles.flakes.forEach(f => {
+        // Sine wave wobble creates realistic horizontal drift
+        f.wobble += f.wobbleSpeed;
+        const drift = Math.sin(f.wobble) * 0.5;
+
+        // Soft radial gradient makes each flake look round and glowy
+        const g = wxCtx.createRadialGradient(
+            f.x - f.r * 0.3, f.y - f.r * 0.3, 0,
+            f.x, f.y, f.r
+        );
+        g.addColorStop(0, `rgba(255, 255, 255, ${f.op})`);
+        g.addColorStop(1, `rgba(200, 225, 255, ${f.op * 0.3})`);
+
+        wxCtx.beginPath();
+        wxCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        wxCtx.fillStyle = g;
+        wxCtx.fill();
+
+        f.y += f.speed;
+        f.x += drift;
+
+        if (f.y > weatherCanvas.height) {
+            f.y = -5;
+            f.x = Math.random() * weatherCanvas.width;
+        }
+    });
+}
+
+function drawCloudEffect() {
+    wxParticles.clouds.forEach(c => {
+        wxCtx.save();
+        wxCtx.globalAlpha = c.op;
+
+        // Radial gradient fades the cloud edges naturally
+        const g = wxCtx.createRadialGradient(
+            c.x + c.w / 2, c.y, 0,
+            c.x + c.w / 2, c.y, c.w * 0.7
+        );
+        g.addColorStop(0, 'rgba(255,255,255,1)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        wxCtx.fillStyle = g;
+        wxCtx.beginPath();
+        wxCtx.ellipse(c.x + c.w / 2, c.y, c.w / 2, c.h / 2, 0, 0, Math.PI * 2);
+        wxCtx.fill();
+
+        wxCtx.restore();
+        c.x += c.speed;
+        if (c.x > weatherCanvas.width + 300) c.x = -c.w - 50;
+    });
+}
+
+function drawFogEffect() {
+    wxParticles.fog.forEach(f => {
+        // Horizontal gradient fades fog in and out at edges
+        const g = wxCtx.createLinearGradient(f.x, f.y, f.x + f.w, f.y);
+        g.addColorStop(0, 'rgba(180,200,215,0)');
+        g.addColorStop(0.3, `rgba(180,200,215,${f.op})`);
+        g.addColorStop(0.7, `rgba(180,200,215,${f.op})`);
+        g.addColorStop(1, 'rgba(180,200,215,0)');
+        wxCtx.fillStyle = g;
+        wxCtx.fillRect(f.x, f.y, f.w, f.h);
+        f.x += f.speed;
+        if (f.x > weatherCanvas.width * 0.5) f.x = -weatherCanvas.width * 0.5;
+    });
+}
+
+function drawSunEffect() {
+    const cx = weatherCanvas.width * 0.78;
+    const cy = 70;
+    const r = 34;
+
+    // Outer warm glow halo
+    const halo = wxCtx.createRadialGradient(cx, cy, r * 0.3, cx, cy, r * 2.5);
+    halo.addColorStop(0, 'rgba(255,220,80,0.3)');
+    halo.addColorStop(0.5, 'rgba(255,140,20,0.1)');
+    halo.addColorStop(1, 'rgba(255,80,0,0)');
+    wxCtx.beginPath();
+    wxCtx.arc(cx, cy, r * 2.5, 0, Math.PI * 2);
+    wxCtx.fillStyle = halo;
+    wxCtx.fill();
+
+    // Sun disk
+    const disk = wxCtx.createRadialGradient(cx - 8, cy - 8, 2, cx, cy, r);
+    disk.addColorStop(0, 'rgba(255,245,150,0.9)');
+    disk.addColorStop(1, 'rgba(255,170,30,0.75)');
+    wxCtx.beginPath();
+    wxCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    wxCtx.fillStyle = disk;
+    wxCtx.fill();
+
+    // Animated rotating rays
+    wxParticles.sunRays.forEach(ray => {
+        ray.angle += ray.speed;
+        const pulse = Math.sin(wxFrame * 0.04) * 5; // rays breathe in/out
+        const x1 = cx + Math.cos(ray.angle) * (r + 8);
+        const y1 = cy + Math.sin(ray.angle) * (r + 8);
+        const x2 = cx + Math.cos(ray.angle) * (r + 26 + pulse);
+        const y2 = cy + Math.sin(ray.angle) * (r + 26 + pulse);
+        wxCtx.beginPath();
+        wxCtx.moveTo(x1, y1);
+        wxCtx.lineTo(x2, y2);
+        wxCtx.strokeStyle = 'rgba(255,210,60,0.4)';
+        wxCtx.lineWidth = 2.5;
+        wxCtx.stroke();
+    });
+}
+
+function triggerLightningBolt() {
+    const startX = weatherCanvas.width * 0.2 + Math.random() * weatherCanvas.width * 0.6;
+    const segments = [];
+    let cx = startX, cy = 0;
+
+    // Jagged path downward — each segment is slightly random
+    while (cy < weatherCanvas.height * 0.75) {
+        const nx = cx + (Math.random() - 0.5) * 70;
+        const ny = cy + 20 + Math.random() * 30;
+        segments.push({ x1: cx, y1: cy, x2: nx, y2: ny });
+        cx = nx;
+        cy = ny;
+    }
+    wxLightning = { active: true, alpha: 1, bolts: segments };
+}
+
+function drawLightningEffect() {
+    if (!wxLightning.active) return;
+
+    // Full-screen white flash
+    wxCtx.fillStyle = `rgba(200,200,255,${wxLightning.alpha * 0.12})`;
+    wxCtx.fillRect(0, 0, weatherCanvas.width, weatherCanvas.height);
+
+    // Draw the jagged bolt with two layers (bright core + glow)
+    wxLightning.bolts.forEach(seg => {
+        wxCtx.beginPath();
+        wxCtx.moveTo(seg.x1, seg.y1);
+        wxCtx.lineTo(seg.x2, seg.y2);
+        wxCtx.strokeStyle = `rgba(200,220,255,${wxLightning.alpha})`;
+        wxCtx.lineWidth = 2 + wxLightning.alpha * 2;
+        wxCtx.stroke();
+
+        // Thin bright core
+        wxCtx.strokeStyle = `rgba(255,255,255,${wxLightning.alpha * 0.7})`;
+        wxCtx.lineWidth = 0.6;
+        wxCtx.stroke();
+    });
+
+    wxLightning.alpha -= 0.055; // fade out
+    if (wxLightning.alpha <= 0) wxLightning.active = false;
+}
+
+
+// ------------------------------------------------------------
+// MAIN ANIMATION LOOP
+// ------------------------------------------------------------
+
+function weatherAnimationLoop() {
+    wxCtx.clearRect(0, 0, weatherCanvas.width, weatherCanvas.height);
+    wxFrame++;
+
+    switch (wxCurrentFx) {
+        case 'clear':
+            drawSunEffect();
+            break;
+        case 'rain':
+            drawRainEffect();
+            break;
+        case 'thunderstorm':
+            drawRainEffect();
+            // Random lightning strike chance every frame
+            if (!wxLightning.active && Math.random() < 0.007) triggerLightningBolt();
+            drawLightningEffect();
+            break;
+        case 'snow':
+            drawSnowEffect();
+            break;
+        case 'clouds':
+            drawCloudEffect();
+            break;
+        case 'mist':
+            drawCloudEffect();
+            drawFogEffect();
+            break;
+    }
+
+    wxRafId = requestAnimationFrame(weatherAnimationLoop);
+}
+
+// ------------------------------------------------------------
+// PUBLIC FUNCTION — call this from displayWeather()
+// ------------------------------------------------------------
+
+function startWeatherEffect(fx) {
+    if (wxRafId) cancelAnimationFrame(wxRafId);
+    wxCurrentFx = fx;
+    initWeatherParticles(fx);
+    weatherAnimationLoop();
+}
+
+// ============================================================
+// WEATHER SOUND ENGINE — Web Audio API (no files needed)
+// ============================================================
+
+let audioCtx = null;
+let soundNodes = [];
+
+// Create the audio context on first user interaction
+// (browsers block audio until the user clicks something)
+function getAudioContext() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    return audioCtx;
+}
+
+// Stop all currently playing sounds
+function stopAllSounds() {
+    soundNodes.forEach(n => {
+        try { n.stop(); } catch(e) {}
+    });
+    soundNodes = [];
+}
+
+function playRainSound() {
+    const ctx = getAudioContext();
+    stopAllSounds();
+
+    // Rain = white noise filtered to sound like rainfall
+    const bufferSize = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1; // white noise
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+
+    // Bandpass filter shapes noise into rainfall sound
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1200;
+    filter.Q.value = 0.8;
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.value = 0.18;
+
+    source.connect(filter);
+    filter.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    source.start();
+    soundNodes.push(source);
+}
+
+function playThunderSound() {
+    playRainSound(); // rain base layer
+
+    const ctx = getAudioContext();
+
+    // Thunder = low rumble using oscillator + noise
+    function rumble() {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(60, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(20, ctx.currentTime + 2);
+        gain.gain.setValueAtTime(0, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 2.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 2.5);
+    }
+
+    rumble();
+    // Random rumbles every 4–9 seconds
+    const interval = setInterval(() => {
+        if (wxCurrentFx !== 'thunderstorm') { clearInterval(interval); return; }
+        rumble();
+    }, 4000 + Math.random() * 5000);
+}
+
+function playWindSound() {
+    const ctx = getAudioContext();
+    stopAllSounds();
+
+    const bufferSize = ctx.sampleRate * 3;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+    }
+
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+
+    // Low-pass filter makes noise sound like wind
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 400;
+
+    // LFO creates the "howling" rise and fall of wind
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 0.15;
+    lfoGain.gain.value = 200;
+    lfo.connect(lfoGain);
+    lfoGain.connect(filter.frequency);
+    lfo.start();
+
+    const gainNode = ctx.createGain();
+    gainNode.gain.value = 0.12;
+
+    source.connect(filter);
+    filter.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    source.start();
+    soundNodes.push(source);
+}
+
+function playClearSound() {
+    const ctx = getAudioContext();
+    stopAllSounds();
+
+    // Clear = soft gentle birds / chime tones
+    const notes = [523, 659, 784, 1047]; // C5, E5, G5, C6
+
+    notes.forEach((freq, i) => {
+        setTimeout(() => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0, ctx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 0.1);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.8);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 1.8);
+        }, i * 320);
+    });
+}
+
+// ------------------------------------------------------------
+// Connect sound to weather type
+// ------------------------------------------------------------
+
+function playWeatherSound(fx) {
+    switch(fx) {
+        case 'rain':          playRainSound();    break;
+        case 'thunderstorm':  playThunderSound(); break;
+        case 'snow':          playWindSound();    break;
+        case 'mist':          playWindSound();    break;
+        case 'clear':         playClearSound();   break;
+        case 'clouds':        stopAllSounds();    break;
+        default:              stopAllSounds();
+    }
+}
 // ================================================================
 // THAT'S IT! Here's a summary of how the app works end-to-end:
 //
